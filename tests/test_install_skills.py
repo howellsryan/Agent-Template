@@ -42,6 +42,50 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(self.install(), 2)
         self.assertEqual(self.install(check=True), 2)
 
+    def test_canonical_only_preserves_project_skills_and_is_idempotent(self):
+        self.lock["discovery_paths"] = [".agents/skills"]
+        local = self.project / ".agents/skills/combat-procedural"
+        local.mkdir(parents=True)
+        (local / "SKILL.md").write_text("---\\nname: combat-procedural\\ndescription: local\\n---\\n")
+        self.assertEqual(self.install(), 2)
+        self.assertEqual(self.install(), 2)
+        self.assertEqual(self.install(check=True), 2)
+        self.assertEqual((local / "SKILL.md").read_text(),
+                         "---\\nname: combat-procedural\\ndescription: local\\n---\\n")
+        self.assertTrue((self.project / ".agents/skills/delivery-loop").is_symlink())
+        self.assertFalse((self.project / ".claude/skills/delivery-loop").exists())
+
+    def test_migration_removes_only_old_managed_claude_links(self):
+        legacy_local = self.project / ".claude/skills/handcrafted"
+        legacy_local.mkdir(parents=True)
+        (legacy_local / "SKILL.md").write_text("owned by project")
+        self.install()
+        self.lock["discovery_paths"] = [".agents/skills"]
+        with self.assertRaisesRegex(ValueError, "differ from lock"):
+            self.install(check=True)
+        self.assertEqual(self.install(), 2)
+        self.assertEqual(self.install(check=True), 2)
+        self.assertFalse((self.project / ".claude/skills/delivery-loop").exists())
+        self.assertEqual((legacy_local / "SKILL.md").read_text(), "owned by project")
+
+    def test_canonical_collision_prevents_partial_install(self):
+        self.lock["discovery_paths"] = [".agents/skills"]
+        conflicting = self.project / ".agents/skills/delivery-loop"
+        conflicting.mkdir(parents=True)
+        (conflicting / "SKILL.md").write_text("local cannot be replaced")
+        with self.assertRaisesRegex(ValueError, "overwrite local"):
+            self.install()
+        self.assertFalse((self.project / ".agents/skills/plan-gate").exists())
+        self.assertEqual((conflicting / "SKILL.md").read_text(), "local cannot be replaced")
+
+    def test_invalid_discovery_paths_rejected(self):
+        for paths in [[], [".claude/skills"], [".agents/skills"] * 2,
+                      ["../outside", ".agents/skills"], ".agents/skills"]:
+            lock = copy.deepcopy(self.lock)
+            lock["discovery_paths"] = paths
+            with self.assertRaises(ValueError):
+                installer.validate_lock(lock)
+
     def test_unmanaged_skill_preserved(self):
         local = self.project / ".claude/skills/local-feature"
         local.mkdir(parents=True)

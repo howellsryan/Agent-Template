@@ -36,6 +36,12 @@ def validate_lock(lock):
             parts = PurePosixPath(path)
             if parts.is_absolute() or ".." in parts.parts or "\\" in path or path != str(parts):
                 raise ValueError("Skill paths must be normalized relative paths")
+    paths = lock.get("discovery_paths", [".agents/skills", ".claude/skills"])
+    if (not isinstance(paths, list) or not paths or
+        len(paths) != len(set(paths)) or
+        ".agents/skills" not in paths or
+        any(path not in [".agents/skills", ".claude/skills"] for path in paths)):
+        raise ValueError("discovery_paths must include .agents/skills and may include .claude/skills")
     return names
 
 
@@ -95,7 +101,8 @@ def read_state(path):
 
 
 def install(project, lock, check=False):
-    validate_lock(lock)
+    skill_names = validate_lock(lock)
+    discoveries = lock.get("discovery_paths", [".agents/skills", ".claude/skills"])
     agents = project / ".agents"
     # Refuse directory redirection before writing any cache or discovery links.
     for relative in [".agents", ".agents/cache", ".agents/cache/sources", ".agents/skills",
@@ -116,7 +123,7 @@ def install(project, lock, check=False):
             root = checkout(project, source, check)
             for name, relative in source["skills"].items():
                 path = skill_path(root, relative, name)
-                for discovery in [".agents/skills", ".claude/skills"]:
+                for discovery in discoveries:
                     key = f"{discovery}/{name}"
                     desired[key] = os.path.relpath(path, project / discovery)
         state_file = agents / "skills-installed.json"
@@ -135,7 +142,7 @@ def install(project, lock, check=False):
             if previous != desired or any(not (project / key).is_symlink() or
                                            not (project / key).is_dir() for key in desired):
                 raise ValueError("Installed skills differ from lock; rerun the bootstrap")
-            return len(desired) // 2
+            return len(skill_names)
         # Pre-test symlink support. Keep the old installation if the platform denies it.
         with tempfile.TemporaryDirectory(prefix="links-", dir=agents) as temporary:
             probe = Path(temporary) / "probe"
@@ -163,7 +170,7 @@ def install(project, lock, check=False):
                     if target is not None:
                         path.symlink_to(target, target_is_directory=True)
                 raise
-        return len(desired) // 2
+        return len(skill_names)
     finally:
         guard.unlink()
 
@@ -177,7 +184,7 @@ def main():
     try:
         lock = json.loads((project / ".agents/skills.lock.json").read_text())
         count = install(project, lock, args.check)
-        print(f"{'Verified' if args.check else 'Installed'} {count} pinned skills in both discovery paths")
+        print(f"{'Verified' if args.check else 'Installed'} {count} pinned skills in configured discovery paths")
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         print(f"Agent skills: {error}", file=sys.stderr)
         return 1
