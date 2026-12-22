@@ -18,8 +18,9 @@ node Agent-Template/kit/runtime/kit.mjs init --to path/to/repo
 | `.agents/agents/`, `.claude/agents/` | shared | The kit's five roles, beside any of your own |
 | `.agents/skills/`, `.claude/skills/` | shared | The kit's skills, beside any of your own; the second links to the first |
 | `.claude/settings.json` | shared | Kit hooks are merged in; everything else stays as it was |
+| `.gitattributes` | shared | The block between the `agent-kit` markers tells GitHub to collapse the installed copies in a review |
 
-Everything is committed. A fresh clone works offline, and pull requests show what changes for agents.
+Everything is committed, so a fresh clone works offline. In a pull request GitHub collapses the installed copies, which leaves the repository's own changes and the lock file, where every changed copy shows as a new hash.
 
 Then:
 
@@ -94,7 +95,7 @@ node .agents/kit/kit.mjs update           # install it, then review and commit
 node .agents/kit/kit.mjs update --ref v2.1.0
 ```
 
-An update replaces only files the kit installed. If one was edited locally it stops and lists it: move the edit into the template or a project file, then use `--force`. To undo an update, revert its commit.
+An update replaces only files the kit installed. If one was edited locally it stops and lists it: move the edit into the template or a project file, then use `--force`, which also restores a damaged copy of the current version. To undo an update, revert its commit.
 
 Run `node .agents/kit/kit.mjs check` in CI if the repository has any. It is offline, takes well under a second and fails when an installed file was edited or removed. `gate.mjs` runs it too.
 

@@ -2,6 +2,11 @@
 
 Versions of the agent kit in `kit/`.
 
+## 2.1.0
+
+- Installed copies are marked as generated in `.gitattributes`, so GitHub collapses them in a review. The lock file stays visible.
+- `kit.mjs update --force` restores a damaged install even when the version is current.
+
 ## 2.0.0
 
 A new way of working and a new way to install it.
