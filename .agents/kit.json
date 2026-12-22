@@ -1,0 +1,30 @@
+{
+  "packs": [
+    "core"
+  ],
+  "checks": {
+    "fast": [
+      {
+        "name": "content",
+        "run": "node --test tests/content.test.mjs tests/shell.test.mjs"
+      }
+    ],
+    "full": [
+      {
+        "name": "tests",
+        "run": "node --test tests/*.test.mjs"
+      }
+    ]
+  },
+  "guard": {
+    "ask": [],
+    "allow": [
+      {
+        "rule": "deleted-test",
+        "path": "tests/test_install_skills.py",
+        "reason": "It tested the version 1 installer, which version 2 replaces"
+      }
+    ],
+    "ignore": []
+  }
+}

@@ -1,8 +1,21 @@
 # Contributing
 
-Contributions are welcome when they make the catalogue easier to trust, browse, or reuse.
+There are two kinds of change here: to the agent kit, which other repositories install, and to the catalogue, which only links.
 
-The repository has two different contribution paths. Keep them separate.
+## Changing the kit
+
+1. Start from a failure that happened, not from an idea that sounds sensible. Say which one in the pull request.
+2. Choose the strongest form that fits: a check in the gate or a hook first, then a skill, and the always-on block last. Remove something when you add something.
+3. Change the source in `kit/`. For runtime code, write the failing test first. For hooks, also try a real session (see `.agents/project.md`).
+4. Update `docs/design.md` if the reasoning changed, and `docs/research.md` if the evidence did.
+5. Release: `node scripts/release.mjs patch` for wording and fixes, `minor` for new behaviour, `major` when a repository has to change something by hand. Then `node kit/runtime/kit.mjs sync --to .` and add to `CHANGELOG.md`.
+6. Run `node .agents/kit/gate.mjs full`.
+
+Merging to `main` publishes the version: `kit.mjs update` installs from there.
+
+### Adding a third-party skill
+
+Prefer a catalogue card. Vendor a skill into its own pack only when several repositories need it offline, its licence allows it, and it is copied unchanged with its licence and a line in the pack's `NOTICE.md`. Read it first as untrusted text.
 
 ## Adding an external resource
 
@@ -67,28 +80,6 @@ When refreshing it:
 
 A source can be worth including without being highly starred when it is an official/canonical implementation or a strong specialist resource.
 
-## Adding or changing bespoke material
-
-Full content under `bespoke/` or `plugins/` must be original first-party material or carry explicit, compatible provenance and licensing.
-
-Every bespoke package needs:
-
-- a README explaining purpose and provenance;
-- a clear install/update path;
-- dependency documentation;
-- product-neutral defaults unless explicitly domain-specific;
-- no broken relative references after installation;
-- enough context for a stranger to use it without access to another repository.
-
-External dependencies should normally remain upstream pointers rather than vendored copies.
-
-## Plugin distribution changes
-
-Follow [distribution and updates](docs/distribution.md). Keep each skill body in
-one maintained directory. Pin upstream sources in `profiles/engineering.json`
-and leave their implementations upstream. Run the distribution validator and
-installer tests; bump both host manifest versions when releasing changed plugins.
-
 ## Before opening a PR
 
 Run the [`catalog-review`](bespoke/catalog-review/README.md) process against the actual diff. At minimum verify:
@@ -98,5 +89,5 @@ Run the [`catalog-review`](bespoke/catalog-review/README.md) process against the
 - current/research claims were checked live;
 - third-party material has not been copied accidentally;
 - README/index links resolve;
-- install instructions match the packaged file layout;
+- the kit installs into a clean repository and `kit.mjs check` passes;
 - a new reader can tell what changed and where to start.

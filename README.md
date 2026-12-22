@@ -1,69 +1,52 @@
-# Agent Template Catalogue
+# Agent Template
 
-A curated map of useful agent resources and a versioned marketplace for reusable first-party skills.
+One way of working for coding agents, kept here and installed into every repository that wants it.
 
-The goal is simple: **make good agent resources easy to rediscover without turning this repository into a stale copy of everybody else's work.**
+The main agent acts as a **chief of staff**: it owns the outcome and chooses the route. It may answer, make the change itself, plan first, or delegate. A small set of guardrails does not bend: evidence before claims, loops that end, checks that cannot be loosened, and a stop before anything hard to undo.
 
 ## Start here
 
 | I want to… | Go to |
 | --- | --- |
-| Browse specific skills | [`SKILLS.md`](SKILLS.md) |
-| Discover prominent upstream skill repositories | [`catalog/sources/README.md`](catalog/sources/README.md) |
-| Install shared workflows across repositories | [Distribution guide](docs/distribution.md) |
-| Browse the installable plugin | [Engineering Workflow](plugins/engineering-workflow/README.md) |
-| Understand how this catalogue is maintained | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
-| Review a catalogue change before publishing | [`bespoke/catalog-review/README.md`](bespoke/catalog-review/README.md) |
+| See what an agent is told in every session | [`kit/block.md`](kit/block.md) |
+| Add the kit to a repository, or update it | [Adopting the kit](docs/adopting.md) |
+| Understand why it works this way | [Design](docs/design.md) and [research](docs/research.md) |
+| Browse the skills and roles, and outside resources | [`SKILLS.md`](SKILLS.md) |
+| Change the kit or the catalogue | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 
-## Sources and distribution
+## Add it to a repository
 
-### `catalog/` — external references only
+```bash
+git clone --depth 1 https://github.com/howellsryan/Agent-Template.git
+node Agent-Template/kit/runtime/kit.mjs init --to path/to/repo
+```
 
-Third-party implementations stay upstream. Catalogue cards explain what a resource is, why it is useful, where the canonical source lives, and how to get the current version when relevant.
+Then fill in `.agents/project.md` and the checks in `.agents/kit.json`, and commit. It needs Git and Node 18 or later, and has no dependencies. Later updates run from inside the repository: `node .agents/kit/kit.mjs update`.
 
-This keeps attribution clear and avoids freezing old copies of external `SKILL.md` files, scripts, rules, datasets, or licences in this repository.
+## What you get
 
-### `bespoke/` — original reusable assets
+| Part | What it does |
+| --- | --- |
+| Guidance block in `AGENTS.md` | About 800 tokens in every session: how to choose an approach, and the guardrails |
+| Seven skills | Loaded only when they apply: delegation, planning, debugging, proof, comments, standing guidance, prose |
+| Five roles | `scout`, `builder`, `reviewer`, `verifier`, `advisor`, each with a model and a turn limit |
+| Gate | One command for the repository's checks. Prints only what matters, never reruns a version that already passed, and stops after repeated failures |
+| Hooks | Ask before merges, deploys and pushes to the default branch; refuse lost work and skipped checks; break repeated failures |
+| Lock file | Shows when an installed copy has drifted, without a network connection |
 
-First-party review resources live here in full. Installable workflows live once under `plugins/`, with host-specific manifests around the same skill directories. Each package documents its provenance, install shape, dependencies, and portability assumptions.
-
-Current packages:
-
-- [Engineering Workflow](plugins/engineering-workflow/README.md) — delivery-loop, plan-gate, scope-fence and memory-hygiene, distributed via Codex/Claude manifests or a pinned repository bootstrap.
-- [`catalog-review`](bespoke/catalog-review/README.md) — independent open-source/catalogue review agent and checklist.
+Claude Code runs all of it. Antigravity, Codex and other tools that read `AGENTS.md` and `.agents/` get the guidance, skills and gate, without the hooks.
 
 ## Layout
 
 ```text
-catalog/
-├── workflow-hygiene/       # individual external workflow/debugging skills
-├── ui-ux/                  # individual UI/UX skill references
-├── frontend-engineering/   # individual frontend skill references
-├── threejs/                # individual Three.js skill references
-└── sources/                # prominent upstream libraries, standards and indexes
-
-bespoke/
-├── delivery-loop/          # compatibility links to the plugin
-└── catalog-review/         # full first-party review agent
-
-plugins/engineering-workflow/ # one maintained skill source
-profiles/                    # pinned external skill selections
-scripts/                     # shared installer and validators
-templates/                   # small consumer bootstrap loader
+kit/        what gets installed: guidance block, roles, skill packs, runtime, starter files
+docs/       adopting, design, research
+catalog/    short cards that link to other people's skills; nothing is copied
+bespoke/    the review checklist for changes to this repository
+scripts/    release tool
+tests/      tests for the runtime and the guidance
 ```
 
-## Research, not a leaderboard
+## Licence
 
-There is no reliable public installation counter shared across Claude Code, Codex, Cursor, Copilot, Gemini CLI and other Agent Skills consumers. The source research therefore records **prominent repositories**, using live GitHub adoption signals, current activity, official ownership and specialist usefulness as evidence.
-
-It is deliberately dated and non-exhaustive. GitHub stars are useful evidence, not usage telemetry, and mutable popularity numbers are not duplicated across source cards.
-
-## Licensing
-
-The original material in this repository is released under the repository's [MIT License](LICENSE).
-
-External catalogue entries are links and summaries only. Their authors retain ownership and their own licences apply if you copy or install anything from upstream. Always check the upstream licence and documentation before redistributing third-party material.
-
-## Contributing
-
-See [`CONTRIBUTING.md`](CONTRIBUTING.md). The short version: verify the canonical source, do not vendor third-party bodies, keep mutable research in one dated place, and run the `catalog-review` checklist before proposing a catalogue change.
+First-party material is under the [MIT License](LICENSE). The `design` pack contains skills by Anthropic (Apache-2.0) and Vercel (MIT); each carries its licence, and [`kit/packs/design/NOTICE.md`](kit/packs/design/NOTICE.md) records where it came from. Catalogue entries are links only, under their authors' terms.
