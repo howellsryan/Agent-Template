@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {Buffer} from 'node:buffer'
 import {spawnSync} from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -32,6 +33,9 @@ In the template:
   kit.mjs sync --to <repo>       install or update the managed files (--force replaces local edits)`
 
 const say = text => process.stdout.write(`${text}\n`)
+process.stdout.on('error', error => {
+  if (error.code !== 'EPIPE') throw error
+})
 
 function option(args, name) {
   const index = args.indexOf(name)
@@ -177,7 +181,7 @@ function sync(root, force) {
     throw new Error(`These files differ from what the kit installed:\n  ${edited.join('\n  ')}\nMove the local changes into the template or a project-owned file, then use --force.`)
   }
 
-  for (const name of Object.keys(lock.files ?? {}).filter(name => !files[name])) removeFile(root, name)
+  for (const name of Object.keys(lock.files ?? {}).filter(old => !files[old])) removeFile(root, name)
   for (const [name, content] of Object.entries(files)) {
     const file = path.join(root, name)
     fs.mkdirSync(path.dirname(file), {recursive: true})
@@ -249,6 +253,16 @@ function checkGuides(root, lock) {
   return problems
 }
 
+function checkLinks(root) {
+  const rules = path.join(root, '.agents', 'rules')
+  const guides = ['AGENTS.md', PROJECT_FILE, ...walk(rules).filter(name => name.endsWith('.md')).map(name => `.agents/rules/${name}`)]
+  return guides.flatMap(name => {
+    const text = readText(path.join(root, name)) ?? ''
+    const targets = [...text.matchAll(/\]\((?!\w+:|#|\/)([^)#\s]+)/g)].map(match => match[1])
+    return targets.filter(target => !fs.existsSync(path.join(root, path.dirname(name), target))).map(target => `${name} links to ${target}, which does not exist`)
+  })
+}
+
 function isPattern(source) {
   try {
     return Boolean(new RegExp(source))
@@ -276,7 +290,7 @@ function check(root, quiet) {
   const lock = readJson(path.join(root, LOCK_FILE), null)
   if (!lock) throw new Error(`${LOCK_FILE} is missing. Run init from the template first.`)
   const manifest = readJson(path.join(HERE, 'manifest.json'))
-  const problems = [...checkFiles(root, lock, manifest), ...checkGuides(root, lock), ...checkConfig(root)]
+  const problems = [...checkFiles(root, lock, manifest), ...checkGuides(root, lock), ...checkLinks(root), ...checkConfig(root)]
   for (const problem of problems) say(`- ${problem}`)
   if (problems.length > 0) return 1
   const always = ['AGENTS.md', 'CLAUDE.md'].reduce((total, name) => total + Buffer.byteLength(readText(path.join(root, name)) ?? ''), 0)

@@ -3,6 +3,7 @@ import {spawn, spawnSync} from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import {clearTimeout, setTimeout} from 'node:timers'
 import {fileURLToPath} from 'node:url'
 import {changedFiles, inspectChange} from './lib/diff.mjs'
 import {
@@ -19,6 +20,9 @@ const ERROR_LINE = /\b(error|fail(ed|ure|ing)?|fatal|exception|panic|traceback|e
 const PASSED = {fast: ['fast', 'full'], full: ['full']}
 
 const say = text => process.stdout.write(`${text}\n`)
+process.stdout.on('error', error => {
+  if (error.code !== 'EPIPE') throw error
+})
 const seconds = ms => `${(ms / 1000).toFixed(1)}s`
 
 function option(args, name) {

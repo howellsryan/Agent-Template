@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
 import {afterEach, beforeEach, test} from 'node:test'
 import {gitIn, Repo} from './helpers.mjs'
 
@@ -40,6 +41,13 @@ test('runs every check, shows only the lines that matter and keeps the log', () 
   assert.doesNotMatch(result.output, /line 200/)
   assert.match(result.output, /PASS {2}quiet/)
   assert.match(result.output, /noisy\.log/)
+})
+
+test('finishes and records the pass when its reader stops early', () => {
+  repo.install({checks: {fast: [], full: ['sleep 0.3', 'sleep 0.2']}})
+  const result = spawnSync('bash', ['-c', `"${process.execPath}" .agents/kit/gate.mjs full | true`], {cwd: repo.dir, encoding: 'utf8'})
+  assert.equal(result.stderr, '')
+  assert.match(repo.gate('full').output, /already passed/)
 })
 
 test('skips checks whose paths did not change', () => {

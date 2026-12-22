@@ -30,6 +30,16 @@ test('each skill folder matches its declared name', () => {
   for (const {name, body} of skills) assert.match(body, new RegExp(`^name: ${name}$`, 'm'))
 })
 
+test('skill frontmatter is plain YAML that every host can read', () => {
+  for (const {name, body} of skills) {
+    const lines = /^---\n([\s\S]*?)\n---\n/.exec(body)[1].split('\n').filter(line => /^[\w-]+: /.test(line))
+    for (const line of lines) {
+      const value = line.slice(line.indexOf(': ') + 2)
+      if (!/^["']/.test(value)) assert.ok(!/: | #|^[[{&*!%@`|>]/.test(value), `${name}: ${line}`)
+    }
+  }
+})
+
 test('relative links inside skills resolve', () => {
   for (const {name, body, dir} of skills) {
     for (const [, target] of body.matchAll(/\]\((?!https?:|#)([^)#]+)/g)) {
@@ -64,4 +74,17 @@ test('vendored skills carry their licence', () => {
 test('the release digest is current', () => {
   const result = run('node', ['scripts/release.mjs', '--check'], TEMPLATE)
   assert.equal(result.status, 0, result.output)
+})
+
+test('the runtime imports every Node global it uses, so strict linters accept it', () => {
+  const globals = ['Buffer', 'process', 'setTimeout', 'clearTimeout', 'setInterval', 'URL', 'TextDecoder', 'structuredClone', 'require', '__dirname']
+  const files = ['gate.mjs', 'hook.mjs', 'kit.mjs', ...fs.readdirSync(path.join(KIT, 'runtime/lib')).map(name => `lib/${name}`)]
+  for (const file of files) {
+    const lines = text(`runtime/${file}`).split('\n')
+    const imports = lines.filter(line => /^import |^\S.* from '/.test(line)).join('\n')
+    const code = lines.filter(line => !/^import /.test(line)).join('\n').replace(/'(?:[^'\\\n]|\\.)*'/g, "''")
+    for (const name of globals) {
+      if (new RegExp(`(?<![.\\w$])${name}\\b(?!\\s*:)`).test(code)) assert.match(imports, new RegExp(`\\b${name}\\b`), `${file} uses ${name}`)
+    }
+  }
 })

@@ -54,6 +54,14 @@ test('notices local edits, missing files, a changed block and leftovers', () => 
   }
 })
 
+test('notices broken links in the guidance', () => {
+  repo.install()
+  repo.write('.agents/rules/api.md', 'See [the guide](../../docs/api.md), [us](https://example.com) and [below](#here).\n')
+  assert.match(check().output, /\.agents\/rules\/api\.md links to \.\.\/\.\.\/docs\/api\.md/)
+  repo.write('docs/api.md', '# API\n')
+  assert.equal(check().status, 0)
+})
+
 test('notices when .gitignore would keep the kit out of the repository', () => {
   repo.install()
   repo.write('.gitignore', '.claude/*\n')
