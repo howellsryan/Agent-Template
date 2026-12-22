@@ -33,6 +33,33 @@ test('installing twice changes nothing', () => {
   assert.equal(run('git', ['status', '--short'], repo.dir).stdout, '')
 })
 
+const isGenerated = name => run('git', ['check-attr', 'linguist-generated', '--', name], repo.dir).stdout.trim().endsWith(': true')
+
+test('marks installed copies as generated and leaves the rest visible in review', () => {
+  repo.write('.gitattributes', '*.png binary\n')
+  repo.install()
+  for (const name of ['.agents/kit/gate.mjs', '.agents/kit/lib/diff.mjs', '.agents/agents/scout.md', '.claude/agents/scout.md', '.agents/skills/plan-gate/SKILL.md', '.agents/skills/chief-of-staff/references/briefing.md', '.claude/skills/plan-gate']) {
+    assert.ok(isGenerated(name), `${name} is collapsed`)
+  }
+  for (const name of ['AGENTS.md', '.claude/settings.json', '.agents/project.md', '.agents/kit.json', '.agents/kit.lock.json', '.agents/rules/api.md', '.agents/agents/ours.md', '.agents/skills/ours/SKILL.md', '.claude/skills/ours/SKILL.md']) {
+    assert.ok(!isGenerated(name), `${name} stays visible`)
+  }
+  assert.match(repo.read('.gitattributes'), /^\*\.png binary\n\n# agent-kit:start/)
+})
+
+test('notices a changed block in .gitattributes and puts it back', () => {
+  repo.install()
+  repo.write('.gitattributes', '*.png binary\n')
+  assert.match(check().output, /\.gitattributes/)
+  assert.equal(repo.kit('sync', '--to', repo.dir).status, 0)
+  assert.equal(check().status, 0, check().output)
+  repo.write('.gitattributes', `${repo.read('.gitattributes').replace('.agents/kit/**', 'src/**')}*.jpg binary\n`)
+  assert.match(check().output, /\.gitattributes/)
+  assert.equal(repo.kit('sync', '--to', repo.dir).status, 0)
+  assert.match(repo.read('.gitattributes'), /^\*\.png binary\n[\s\S]+\*\.jpg binary\n$/)
+  assert.ok(!isGenerated('src/app.js'))
+})
+
 test('starter text has to be replaced', () => {
   repo.kit('init', '--to', repo.dir)
   const {output, status} = check()
@@ -86,6 +113,7 @@ test('dropping a pack removes its files and links', () => {
   assert.equal(repo.kit('sync', '--to', repo.dir).status, 0)
   assert.ok(!repo.exists('.agents/skills/frontend-design'))
   assert.throws(() => fs.lstatSync(path.join(repo.dir, '.claude/skills/frontend-design')))
+  assert.ok(!isGenerated('.agents/skills/frontend-design/SKILL.md'))
   assert.equal(check().status, 0)
 })
 
@@ -110,6 +138,8 @@ test('updates from the template repository', () => {
   fs.cpSync(path.join(TEMPLATE, 'kit'), path.join(source, 'kit'), {recursive: true})
   fs.cpSync(path.join(TEMPLATE, 'scripts'), path.join(source, 'scripts'), {recursive: true})
   fs.appendFileSync(path.join(source, 'kit/block.md'), '\nA new line.\n')
+  const manifest = path.join(source, 'kit/manifest.json')
+  fs.writeFileSync(manifest, JSON.stringify({...JSON.parse(fs.readFileSync(manifest, 'utf8')), source}))
   run('node', ['scripts/release.mjs', 'minor'], source)
   run('git', ['init', '--quiet', '--initial-branch=main'], source)
   run('git', ['add', '--all'], source)
@@ -120,5 +150,12 @@ test('updates from the template repository', () => {
   const updated = repo.installed('kit.mjs', ['update'])
   assert.equal(updated.status, 0, updated.output)
   assert.match(repo.read('AGENTS.md'), /A new line\./)
+  assert.equal(check().status, 0, check().output)
+
+  repo.write('.claude/agents/scout.md', 'mine')
+  repo.write('.gitattributes', '')
+  assert.match(repo.installed('kit.mjs', ['update']).output, /is the latest version/)
+  assert.equal(check().status, 1)
+  assert.equal(repo.installed('kit.mjs', ['update', '--force']).status, 0)
   assert.equal(check().status, 0, check().output)
 })
