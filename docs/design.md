@@ -46,7 +46,7 @@ Limits lead to a different approach or a person, not to a quiet failure.
 
 ## Spending less
 
-- **Little in every session.** The block is about 800 tokens, and a test keeps it under 4.5 KB. Skills load when they apply.
+- **Little in every session.** The block is about 800 tokens, and a test keeps it under 4.5 KB. Skills load when they apply, and their descriptions stay under 200 characters because every session pays for them, once per repository it has open.
 - **No duplicate runs.** The gate remembers a pass by content, so committing or switching agents does not trigger it again.
 - **Short output.** Passing checks print one line. Failing ones print the lines that matter and a path to the log.
 - **The right model.** Small models search, mid-size ones build and review, and the strongest one leads and advises. The main agent can override any of these.

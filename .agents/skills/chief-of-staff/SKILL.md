@@ -1,6 +1,6 @@
 ---
 name: chief-of-staff
-description: Use before starting a subagent, when work is large enough to split, or when a task will outlast one context window. Covers whether to delegate, how to slice, brief, pick a model, review and stop. Not for work you can finish directly in a few steps.
+description: Use before starting a subagent, or when work is large enough to split or will outlast one context window. Not for work you can finish directly in a few steps.
 ---
 
 # Chief of staff

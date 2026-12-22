@@ -1,6 +1,6 @@
 ---
 name: plan-gate
-description: Use before the first edit when a change touches a high-risk area named in .agents/project.md, stored data or migrations, authentication or permissions, a public contract, or the build and deploy path, or when the approach is new to this codebase. Not for routine work that follows an existing pattern.
+description: Use before the first edit when a change touches a high-risk area in .agents/project.md, stored data, auth, a public contract or deployment, or is new to this codebase. Not for routine work.
 ---
 
 # Plan gate

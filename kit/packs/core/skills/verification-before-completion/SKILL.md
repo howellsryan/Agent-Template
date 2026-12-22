@@ -1,6 +1,6 @@
 ---
 name: verification-before-completion
-description: Use before saying work is done, fixed or passing, and before a commit, pull request or handover. Covers what counts as proof for each kind of claim. Not needed for questions answered without changing anything.
+description: Use before saying work is done, fixed or passing, and before a commit, pull request or handover. Not needed when nothing changed.
 ---
 
 # Verification before completion

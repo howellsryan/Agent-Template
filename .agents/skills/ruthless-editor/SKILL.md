@@ -1,6 +1,6 @@
 ---
 name: ruthless-editor
-description: Use after drafting prose that others will keep or read, such as documentation, a README, a pull request description or a report. A separate cutting pass. Not for code, commit messages, chat replies, or text the user asked to keep word for word.
+description: Use after drafting prose others will keep, such as docs, a README, a pull request description or a report. Not for code, commit messages or chat replies.
 ---
 
 # Ruthless editor

@@ -1,6 +1,6 @@
 ---
 name: no-comments
-description: Use when writing or cleaning up code comments, when the gate lists added comment lines, or when a lint or type suppression seems necessary. Not for Markdown, user-facing text, or API documentation the project publishes.
+description: Use when writing or removing code comments, when the gate lists added comments, or when a suppression seems necessary. Not for Markdown or published API docs.
 ---
 
 # No comments

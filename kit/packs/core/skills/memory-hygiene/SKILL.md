@@ -1,6 +1,6 @@
 ---
 name: memory-hygiene
-description: Use when adding or changing standing guidance for agents, such as AGENTS.md, .agents/project.md, .agents/rules or a skill, or when a user correction should outlive this session. Not for code edits or working notes.
+description: Use when changing standing guidance for agents (AGENTS.md, .agents/ rules, skills) or when a user correction should outlive the session. Not for code or working notes.
 ---
 
 # Memory hygiene

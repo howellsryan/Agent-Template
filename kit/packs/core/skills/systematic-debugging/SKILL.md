@@ -1,6 +1,6 @@
 ---
 name: systematic-debugging
-description: Use when something fails and the cause is not yet known, such as a failing test, wrong output, a crash, a flaky run, or a fix that did not hold. Not for building something new, or when the cause is already demonstrated.
+description: Use when something fails and the cause is unknown: a failing or flaky test, wrong output, a crash, a fix that did not hold. Not for new features or known causes.
 ---
 
 # Systematic debugging

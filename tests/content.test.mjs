@@ -20,7 +20,7 @@ test('core skills are focused and say when not to use them', () => {
   for (const {name, body} of own) {
     const description = /^description: (.+)$/m.exec(body)[1]
     assert.ok(Buffer.byteLength(body) < 5000, `${name} is too long`)
-    assert.ok(description.length <= 420, `${name} has a long description`)
+    assert.ok(description.length <= 200, `${name} has a long description`)
     assert.match(description, /^Use /, name)
     assert.match(description, /\bNot (for|needed)\b/, name)
   }

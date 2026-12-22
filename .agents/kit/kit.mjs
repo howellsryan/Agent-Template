@@ -213,7 +213,7 @@ function init(root) {
     if (fs.existsSync(file)) continue
     fs.mkdirSync(path.dirname(file), {recursive: true})
     fs.copyFileSync(path.join(TEMPLATE, 'templates', source), file)
-    say(`Created ${name}: fill it in for this repository.`)
+    say(`Created ${name}${name === 'CLAUDE.md' ? '' : ': fill it in for this repository'}.`)
   }
 }
 
