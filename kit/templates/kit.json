@@ -1,0 +1,12 @@
+{
+  "packs": ["core"],
+  "checks": {
+    "fast": [],
+    "full": []
+  },
+  "guard": {
+    "ask": [],
+    "allow": [],
+    "ignore": []
+  }
+}

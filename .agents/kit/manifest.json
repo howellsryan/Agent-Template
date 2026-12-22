@@ -1,0 +1,17 @@
+{
+  "name": "agent-kit",
+  "version": "2.0.0",
+  "source": "https://github.com/howellsryan/Agent-Template.git",
+  "digest": "5a7203c394469c9dd2afe86e53bf93b06180487c8a9f816267bb9bb1428cf6b7",
+  "packs": {
+    "core": "The chief-of-staff way of working: planning, debugging, proof, comments, guidance and prose",
+    "design": "Visual direction and interface review, from Anthropic and Vercel under their own licences"
+  },
+  "retired": [
+    ".agents/skills.lock.json",
+    "tools/agent-skills.py",
+    ".agents/rules/agentic-workflow.md",
+    ".agents/skills/delivery-loop",
+    ".agents/skills/scope-fence"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "scout": {
+    "description": "Read-only reconnaissance. Use when a question spans many files and only the answer should reach the main context. Returns file:line pointers, facts and gaps, not file contents.",
+    "claude": {"tools": "Read, Grep, Glob, Bash", "model": "haiku", "effort": "low", "maxTurns": 30, "omitClaudeMd": true, "color": "cyan"},
+    "antigravity": {"model": "flash_lite", "subagent": true, "mainAgent": false, "tools": ["view_file", "run_command"]}
+  },
+  "builder": {
+    "description": "Implements one self-contained slice with its tests, within the files its brief names. Use for sizeable parts that share no files with other work in progress.",
+    "claude": {"disallowedTools": "Agent", "model": "sonnet", "effort": "medium", "maxTurns": 80, "color": "green"},
+    "antigravity": {"model": "inherit", "subagent": true, "mainAgent": false, "tools": ["view_file", "replace_file_content", "write_to_file", "run_command", "manage_task"]}
+  },
+  "reviewer": {
+    "description": "Independent code review with a clean context. Use after high-risk or large changes. Reports only problems it can demonstrate, never style.",
+    "claude": {"disallowedTools": "Agent, Write, Edit, NotebookEdit", "model": "sonnet", "effort": "high", "maxTurns": 40, "color": "orange"},
+    "antigravity": {"model": "inherit", "subagent": true, "mainAgent": false, "tools": ["view_file", "run_command"]}
+  },
+  "verifier": {
+    "description": "Uses the running product to prove a change works, and returns commands, output and screenshots as evidence. Use when proof needs a long browser, device or end-to-end session.",
+    "claude": {"disallowedTools": "Agent, Write, Edit, NotebookEdit", "model": "sonnet", "effort": "medium", "maxTurns": 60, "color": "purple"},
+    "antigravity": {"model": "inherit", "subagent": true, "mainAgent": false, "tools": ["view_file", "run_command", "manage_task"]}
+  },
+  "advisor": {
+    "description": "Second opinion from the strongest model. Use before a decision that is expensive to reverse, or when two different fixes have failed. At most twice per task.",
+    "claude": {"tools": "Read, Grep, Glob, Bash", "model": "opus", "effort": "high", "maxTurns": 15, "color": "blue"},
+    "antigravity": {"model": "pro", "subagent": true, "mainAgent": false, "tools": ["view_file", "run_command"]}
+  }
+}
