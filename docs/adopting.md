@@ -15,9 +15,10 @@ node Agent-Template/kit/runtime/kit.mjs init --to path/to/repo
 | `AGENTS.md` | repository | Its own rules, plus the block between the `agent-kit` markers, which the kit owns |
 | `CLAUDE.md` | repository | One line, `@AGENTS.md`, so that every tool reads the same guide |
 | `.agents/kit/`, `.agents/kit.lock.json` | kit | Runtime and hashes |
-| `.agents/agents/`, `.claude/agents/` | shared | The kit's five roles, beside any of your own |
+| `.agents/agents/`, `.claude/agents/` | shared | The kit's three roles (`scout`, `build`, `verify`), beside any of your own |
 | `.agents/skills/`, `.claude/skills/` | shared | The kit's skills, beside any of your own; the second links to the first |
-| `.claude/settings.json` | shared | Kit hooks are merged in; everything else stays as it was |
+| `.agents/hooks.json` | shared | Antigravity lifecycle hooks (`agent-kit` entry merged in; custom hooks kept) |
+| `.claude/settings.json` | shared | Claude Code kit hooks are merged in; everything else stays as it was |
 | `.gitattributes` | shared | The block between the `agent-kit` markers tells GitHub to collapse the installed copies in a review |
 
 Everything is committed, so a fresh clone works offline. In a pull request GitHub collapses the installed copies, which leaves the repository's own changes and the lock file, where every changed copy shows as a new hash.
@@ -103,9 +104,9 @@ Run `node .agents/kit/kit.mjs check` in CI if the repository has any. It is offl
 
 | | Guidance, skills, gate | Roles | Hooks |
 | --- | --- | --- | --- |
-| Claude Code, local or a cloud session with one repository | yes | yes | yes |
+| Claude Code, local or a cloud session with one repository | yes | yes, from `.claude/agents/` | yes, via `.claude/settings.json` |
 | Claude Code cloud session with several repositories | yes | yes | no: project settings are not loaded |
-| Antigravity | yes | yes, from `.agents/agents/` | no |
+| Antigravity | yes | yes, from `.agents/agents/` | yes, via `.agents/hooks.json` |
 | Codex and others that read `AGENTS.md` | yes | no | no |
 
 Where hooks do not run, the same limits still apply through the guidance and the gate, but nothing stops an agent that ignores them. Branch protection on the default branch is the backstop that always works.

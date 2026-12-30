@@ -2,7 +2,7 @@
 
 One way of working for coding agents, kept here and installed into every repository that wants it.
 
-The main agent acts as a **chief of staff**: it owns the outcome and chooses the route. It may answer, make the change itself, plan first, or delegate. A small set of guardrails does not bend: evidence before claims, loops that end, checks that cannot be loosened, and a stop before anything hard to undo.
+The main agent acts as the **root orchestrator**: it owns the Acceptance Criteria (ACs), file scope, and Final Pass. Small edits stay direct; non-trivial work runs through a bounded `scout` → `build` ↔ `verify` loop against the locked ACs. A small set of guardrails does not bend: evidence before claims, loops that end, checks that cannot be loosened, and a stop before anything hard to undo.
 
 ## Start here
 
@@ -27,14 +27,14 @@ Then fill in `.agents/project.md` and the checks in `.agents/kit.json`, and comm
 
 | Part | What it does |
 | --- | --- |
-| Guidance block in `AGENTS.md` | About 800 tokens in every session: how to choose an approach, and the guardrails |
-| Seven skills | Loaded only when they apply: delegation, planning, debugging, proof, comments, standing guidance, prose |
-| Five roles | `scout`, `builder`, `reviewer`, `verifier`, `advisor`, each with a model and a turn limit |
+| Guidance block in `AGENTS.md` | Under 1,000 tokens in every session: AC-driven root orchestrator loop and guardrails |
+| Seven skills | Loaded only when they apply: slicing/briefing, planning, debugging, proof, comments, standing guidance, prose |
+| Three roles | `scout`, `build`, `verify`, each with explicit host model tiers and turn limits |
 | Gate | One command for the repository's checks. Prints only what matters, never reruns a version that already passed, and stops after repeated failures |
-| Hooks | Ask before merges, deploys and pushes to the default branch; refuse lost work and skipped checks; break repeated failures |
+| Hooks | Both Claude Code (`.claude/settings.json`) and Antigravity (`.agents/hooks.json`): ask before merges, deploys and pushes to the default branch; refuse lost work, skipped checks and unverified PRs; break repeated failures |
 | Lock file | Shows when an installed copy has drifted, without a network connection |
 
-Claude Code runs all of it. Antigravity, Codex and other tools that read `AGENTS.md` and `.agents/` get the guidance, skills and gate, without the hooks.
+Claude Code and Antigravity both run the full kit (guidance, skills, roles, gate and hooks). Codex and other tools that read `AGENTS.md` and `.agents/` get the guidance, skills and gate.
 
 ## Layout
 

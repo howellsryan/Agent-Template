@@ -2,6 +2,16 @@
 
 Versions of the agent kit in `kit/`.
 
+## 3.0.0
+
+AC-driven root orchestrator workflow and full Antigravity hooks parity.
+
+- Simplified to three roles: `scout`, `build`, and `verify` (removed `reviewer`, `advisor`, `builder`, `verifier`).
+- Root orchestrator owns Acceptance Criteria (`AC-1..N`), file scope, domain-level decisions, and Final Pass, driving a bounded `build` ↔ `verify` loop (with direct fast-path for small edits and Q&A).
+- Antigravity subagents pin `build` and `verify` to `flash` (and `scout` to `flash_lite`) instead of inheriting the root orchestrator model; Claude Code pins `build` and `verify` to `sonnet` (and `scout` to `haiku`).
+- Full Antigravity lifecycle hooks parity: `kit.mjs` installs and checks `.agents/hooks.json`, and `hook.mjs` speaks both Claude Code and Antigravity hook schemas.
+- Clarified `gate.mjs full` on the committed tree before PR creation so the `HEAD^{tree}` receipt always matches.
+
 ## 2.1.0
 
 - Installed copies are marked as generated in `.gitattributes`, so GitHub collapses them in a review. The lock file stays visible.

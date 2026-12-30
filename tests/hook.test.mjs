@@ -143,7 +143,7 @@ describe('session hooks', () => {
     spawn('scout')
     spawn('web-fetch')
     assert.equal(spawn('scout'), null)
-    assert.equal(spawn('builder').hookSpecificOutput.permissionDecision, 'ask')
+    assert.equal(spawn('build').hookSpecificOutput.permissionDecision, 'ask')
     repo.hook('UserPromptSubmit', {session_id: 'spawn', prompt: 'next'})
     assert.equal(spawn('scout'), null)
   })
@@ -160,3 +160,57 @@ describe('session hooks', () => {
     assert.equal(result.stdout, '')
   })
 })
+
+describe('antigravity hooks', () => {
+  let repo
+  before(() => {
+    repo = new Repo().install({limits: {spawns: 3, sameFailure: 2}})
+  })
+  after(() => repo.dispose())
+
+  const agy = (event, fields = {}) => {
+    const input = JSON.stringify({conversationId: 'c1', cwd: repo.dir, hookEventName: event, ...fields})
+    const result = repo.installed('hook.mjs', [], input)
+    return {...result, json: result.stdout ? JSON.parse(result.stdout) : null}
+  }
+
+  test('guards commands and PR creation using strict Antigravity PreToolUse output', () => {
+    const cmd = CommandLine => agy('PreToolUse', {toolCall: {id: '1', name: 'run_command', args: {CommandLine, Cwd: repo.dir}}}).json
+    assert.equal(cmd('git push --force origin topic').decision, 'deny')
+    assert.equal(cmd('git push origin main').decision, 'ask')
+    assert.equal(cmd('git push -u origin topic'), null)
+
+    repo.write('agy.txt', 'one\n')
+    repo.commit()
+    assert.equal(cmd('gh pr create --title x').decision, 'deny')
+    assert.equal(repo.gate('full').status, 0)
+    assert.equal(cmd('gh pr create --title x'), null)
+  })
+
+  test('counts invoke_subagent batches and repeated run_command errors in Antigravity', () => {
+    const spawn = count => agy('PreToolUse', {
+      conversationId: 'c-spawn',
+      toolCall: {id: '1', name: 'invoke_subagent', args: {Subagents: Array.from({length: count}, () => ({TypeName: 'build'}))}},
+    }).json
+    assert.equal(spawn(2), null)
+    assert.equal(spawn(1).decision, 'ask')
+
+    const call = {conversationId: 'c-fail', toolCall: {id: '2', name: 'run_command', args: {CommandLine: 'npm test', Cwd: repo.dir}}}
+    for (let i = 0; i < 4; i += 1) assert.equal(agy('PostToolUse', {...call, error: 'exit status 1'}).json, null)
+    assert.equal(agy('PreToolUse', call).json.decision, 'ask')
+    assert.equal(agy('PostToolUse', call).json, null)
+    assert.equal(agy('PreToolUse', call).json, null)
+  })
+
+  test('nudges once with continue on unverified Stop in Antigravity', () => {
+    agy('SessionStart', {conversationId: 'c-stop'})
+    assert.equal(agy('Stop', {conversationId: 'c-stop', terminationReason: 'NO_TOOL_CALL', fullyIdle: true}).json, null)
+    repo.write('agy-stop.txt', 'unverified\n')
+    assert.equal(agy('Stop', {conversationId: 'c-stop', terminationReason: 'USER_CANCELED', fullyIdle: true}).json, null)
+    assert.equal(agy('Stop', {conversationId: 'c-stop', terminationReason: 'NO_TOOL_CALL', fullyIdle: false}).json, null)
+    assert.equal(agy('Stop', {conversationId: 'c-stop', terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: true}).json, null)
+    assert.equal(agy('Stop', {conversationId: 'c-stop', terminationReason: 'NO_TOOL_CALL', fullyIdle: true}).json.decision, 'continue')
+    assert.equal(agy('Stop', {conversationId: 'c-stop', terminationReason: 'NO_TOOL_CALL', fullyIdle: true}).json, null)
+  })
+})
+

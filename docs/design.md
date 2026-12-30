@@ -2,28 +2,26 @@
 
 Why the kit is built this way. The evidence is in [research.md](research.md).
 
-## Fixed guardrails, free route
+## Root orchestrator, isolated build and verify
 
-The earlier workflow sent every task through the same stages: scout, acceptance criteria, builder, comment audit, gate, verifier. That gives consistent results on large work and wastes most of its cost on everything else. Published experience points the same way: extra agents help in particular situations, hand-offs between planner, builder and tester lose context, and a fixed step that once made up for a weakness turns into overhead as models improve.
+Small, clear edits and read-only questions run directly in root with no ceremony. Non-trivial work runs through a bounded AC-driven loop:
 
-So the kit fixes only what must be true at the end, and leaves the route to the agent that can see the task.
+- **Root orchestrator** (strongest model: Gemini Neon / Claude Opus) owns triage, numbered testable Acceptance Criteria (`AC-1..N`), exact file scope, domain-level architectural or art decisions, and **Final Pass**.
+- **`scout`** (small, read-only) maps unfamiliar areas into `file:line` pointers without filling root context.
+- **`build`** (fast/mid tier: `flash` in Antigravity, `sonnet` in Claude Code) implements strictly within locked scope, runs `gate.mjs fast` and targeted tests, and hands back without committing.
+- **`verify`** (fresh isolated read-only subagent on `flash` / `sonnet`, zero `build` trace) proves every AC on the built or running product and returns raw command output, quotes, screenshots, and before/after `git status --short`.
 
-| Decided by the agent | Not up for decision |
-| --- | --- |
-| Do it, plan it or delegate it | Claims need evidence from the current version |
-| Which roles, how many, which model | Loops have limits |
-| How much proof the risk deserves | Checks are not loosened to pass |
-| Order of work | Hard-to-undo actions need the user |
+Separating `build` and `verify` keeps proof independent without adding a redundant `reviewer` or `advisor` role — the root orchestrator owns the final audit and visual sign-off directly.
 
 ## Put rules where they hold
 
-Instructions are followed most of the time. Where "most" is not enough, the rule is code:
+Instructions are followed most of the time. Where "most" is not enough, the rule is code — enforced in both Claude Code (`.claude/settings.json`) and Antigravity (`.agents/hooks.json`):
 
 | Rule | Held by |
 | --- | --- |
 | Do not merge, deploy or push to the default branch alone | command hook |
 | Do not lose uncommitted work or skip hooks | command hook |
-| Open a pull request only from a version that passed | receipt keyed to the exact content |
+| Open a pull request only from a version that passed | receipt keyed to the exact committed tree |
 | Do not silence checks or drop tests | change guard in the gate |
 | Do not repeat what keeps failing | failure hook, then approval; round limit in the gate |
 | Do not start subagents without end | approval at every twelfth for one request, turn limits per role |
@@ -37,24 +35,20 @@ Refusals say what to do instead, because the agent reads them at the moment it n
 | --- | --- | --- |
 | Same command, same error | 3 | Told to question the shared assumption |
 | | 6 | Needs the user's approval |
+| `SCOPE_REQUEST` updates | 2 free | 3rd counts as a loop failure |
+| `build` / `verify` failure cycles | 2 | Root takes over directly for 1 attempt, then Hard Stop |
+| Missing proof in `verify` | 1 follow-up | Ask once for the missing item only |
 | Full gate failing in a row | 3 | Must state a different approach, twice at most, then hand back |
-| Review fixes, remote CI fixes | 2 rounds each | Hand back |
-| Advisor | 2 per task | Hand back |
-| One subagent | 15 to 80 turns by role | It stops and the main agent decides |
+| One subagent | 30 to 75 turns by role | It stops and the root orchestrator decides |
 
 Limits lead to a different approach or a person, not to a quiet failure.
 
 ## Spending less
 
-- **Little in every session.** The block is about 800 tokens, and a test keeps it under 4.5 KB. Skills load when they apply, and their descriptions stay under 200 characters because every session pays for them, once per repository it has open.
-- **No duplicate runs.** The gate remembers a pass by content, so committing or switching agents does not trigger it again.
+- **Little in every session.** The block stays under 4.5 KB, and skills load only when they apply with descriptions under 200 characters.
+- **No duplicate runs.** The gate remembers a pass by tree content, so switching agents or opening a PR on the committed tree does not trigger a rerun.
 - **Short output.** Passing checks print one line. Failing ones print the lines that matter and a path to the log.
-- **The right model.** Small models search, mid-size ones build and review, and the strongest one leads and advises. The main agent can override any of these.
-- **Fewer agents.** Delegation needs a reason: noise, independence or separation.
-
-## Independent judgement, used where it pays
-
-An agent judging its own work is generous. A reviewer with a clean context finds real defects, but a reviewer told to find problems always finds some, so it reports only what it can demonstrate. It runs for high-risk and large changes, not for every change.
+- **The right model.** `scout` uses the smallest tier (`flash_lite` / `haiku`), `build` and `verify` use the fast/mid tier (`flash` / `sonnet`) rather than inheriting the expensive root model, and the root orchestrator owns planning, hard domain calls, and Final Pass.
 
 ## Installed files, not a plugin
 

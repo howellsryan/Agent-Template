@@ -19,6 +19,24 @@ const HOOK_EVENTS = {
   PostToolUseFailure: 'Bash',
   Stop: null,
 }
+const ANTIGRAVITY_HOOKS_FILE = '.agents/hooks.json'
+const ANTIGRAVITY_HOOK_NAME = 'agent-kit'
+const ANTIGRAVITY_HOOK = {
+  SessionStart: [{type: 'command', command: 'node ./kit/hook.mjs', timeout: 60}],
+  PreToolUse: [
+    {
+      matcher: 'run_command|invoke_subagent|.*(create|merge)_pull_request',
+      hooks: [{type: 'command', command: 'node ./kit/hook.mjs', timeout: 60}],
+    },
+  ],
+  PostToolUse: [
+    {
+      matcher: 'run_command',
+      hooks: [{type: 'command', command: 'node ./kit/hook.mjs', timeout: 60}],
+    },
+  ],
+  Stop: [{type: 'command', command: 'node ./kit/hook.mjs', timeout: 60}],
+}
 const BLOCK = /<!-- agent-kit:start[^\n]*-->\n[\s\S]*?<!-- agent-kit:end -->/
 const ATTRIBUTES_FILE = '.gitattributes'
 const ATTRIBUTES_BLOCK = /# agent-kit:start[\s\S]*?# agent-kit:end/
@@ -127,6 +145,10 @@ function mergeSettings(settings) {
   return {...settings, worktree: {baseRef: 'head', ...settings.worktree}, hooks}
 }
 
+function mergeAntigravityHooks(existing) {
+  return {...existing, [ANTIGRAVITY_HOOK_NAME]: ANTIGRAVITY_HOOK}
+}
+
 function linkTarget(root, skill) {
   const parent = path.join(root, '.claude', 'skills')
   const shared = fs.existsSync(parent) && fs.lstatSync(parent).isSymbolicLink()
@@ -207,6 +229,8 @@ function sync(root, force) {
   fs.writeFileSync(guide, placeBlock(readText(guide) ?? `# ${path.basename(root)}\n`, block))
   const settings = path.join(root, '.claude', 'settings.json')
   writeJson(settings, mergeSettings(readJson(settings, {})))
+  const antigravityHooks = path.join(root, ANTIGRAVITY_HOOKS_FILE)
+  writeJson(antigravityHooks, mergeAntigravityHooks(readJson(antigravityHooks, {})))
   const attributes = path.join(root, ATTRIBUTES_FILE)
   fs.writeFileSync(attributes, placeAttributes(readText(attributes) ?? '', renderAttributes(Object.keys(files), links)))
   const hashes = Object.entries(files).map(([name, content]) => [name, sha256(content)]).sort(([a], [b]) => a < b ? -1 : 1)
@@ -253,7 +277,7 @@ function checkFiles(root, lock, manifest) {
   if (!(readText(path.join(root, ATTRIBUTES_FILE)) ?? '').includes(renderAttributes(Object.keys(lock.files), lock.links))) {
     problems.push(`the agent-kit block in ${ATTRIBUTES_FILE} is missing or was edited; restore it, or run: node .agents/kit/kit.mjs update --force`)
   }
-  const ignored = git(root, ['check-ignore', '--no-index', ...Object.keys(lock.files), CONFIG_FILE, LOCK_FILE, PROJECT_FILE])
+  const ignored = git(root, ['check-ignore', '--no-index', ...Object.keys(lock.files), CONFIG_FILE, LOCK_FILE, PROJECT_FILE, ANTIGRAVITY_HOOKS_FILE])
   if (ignored) problems.push(`.gitignore hides kit files: ${ignored.split('\n').slice(0, 5).join(', ')}`)
   return problems
 }
@@ -294,6 +318,8 @@ function checkConfig(root) {
   const config = readJson(path.join(root, CONFIG_FILE))
   const settings = readJson(path.join(root, '.claude', 'settings.json'), {})
   if (JSON.stringify(mergeSettings(settings).hooks) !== JSON.stringify(settings.hooks)) problems.push('.claude/settings.json is missing the kit hooks')
+  const antigravityHooks = readJson(path.join(root, ANTIGRAVITY_HOOKS_FILE), {})
+  if (JSON.stringify(antigravityHooks[ANTIGRAVITY_HOOK_NAME]) !== JSON.stringify(ANTIGRAVITY_HOOK)) problems.push(`${ANTIGRAVITY_HOOKS_FILE} is missing the kit hooks`)
   if (!(config.checks?.full ?? []).length) problems.push(`${CONFIG_FILE} lists no full checks`)
   for (const entry of config.guard?.allow ?? []) {
     if (!entry.rule || !entry.path || !entry.reason) problems.push(`${CONFIG_FILE}: each guard.allow entry needs rule, path and reason`)
