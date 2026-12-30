@@ -29,11 +29,9 @@ Installed together by [the kit](docs/adopting.md).
 
 | Role | Job |
 | --- | --- |
-| [`scout`](kit/agents/scout.md) | Finds things without filling the main context |
-| [`builder`](kit/agents/builder.md) | Builds one separate slice |
-| [`reviewer`](kit/agents/reviewer.md) | Reviews a risky change with a clean context |
-| [`verifier`](kit/agents/verifier.md) | Proves a change in the running product |
-| [`advisor`](kit/agents/advisor.md) | Gives a second opinion on a hard decision |
+| [`scout`](kit/agents/scout.md) | Read-only reconnaissance without filling main context |
+| [`build`](kit/agents/build.md) | Implements locked-scope changes and tests against numbered ACs |
+| [`verify`](kit/agents/verify.md) | Independently proves every AC on the built/running product (read-only) |
 
 ## For this repository
 

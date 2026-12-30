@@ -13,7 +13,8 @@ function reply(event, fields) {
   return {hookSpecificOutput: {hookEventName: event, ...fields}}
 }
 
-function permission(verdict) {
+function permission(verdict, isAntigravity) {
+  if (isAntigravity) return {decision: verdict.decision, reason: verdict.reason}
   return reply('PreToolUse', {permissionDecision: verdict.decision, permissionDecisionReason: verdict.reason})
 }
 
@@ -40,10 +41,29 @@ function removeOldSessions(root) {
   }
 }
 
-function onSessionStart({input, root, session}) {
+function toolInfo(input, isAntigravity) {
+  if (isAntigravity) {
+    const args = input.toolCall?.args ?? {}
+    return {
+      name: input.toolCall?.name ?? '',
+      args,
+      command: args.CommandLine ?? '',
+      cwd: args.Cwd ?? input.cwd,
+    }
+  }
+  const args = input.tool_input ?? {}
+  return {
+    name: input.tool_name ?? '',
+    args,
+    command: args.command ?? '',
+    cwd: input.cwd,
+  }
+}
+
+function onSessionStart({input, root, session, isAntigravity}) {
   removeOldSessions(root)
   if (!session.data.startTree) session.save({startTree: treeHash(root)})
-  if (!['compact', 'resume'].includes(input.source)) return null
+  if (isAntigravity || !['compact', 'resume'].includes(input.source)) return null
   const notes = path.join(stateDir(root), 'notes.md')
   if (!fs.existsSync(notes)) return null
   return reply('SessionStart', {
@@ -56,8 +76,9 @@ function onUserPromptSubmit({session}) {
   return null
 }
 
-function callKey(input) {
-  return sha256(JSON.stringify([input.agent_id ?? '', input.tool_name, input.tool_input?.command])).slice(0, 16)
+function callKey(input, isAntigravity) {
+  const {name, command} = toolInfo(input, isAntigravity)
+  return sha256(JSON.stringify([input.agent_id ?? '', name, command])).slice(0, 16)
 }
 
 function guardPullRequest(root) {
@@ -69,16 +90,19 @@ function guardPullRequest(root) {
   }
 }
 
-function guardSpawn({input, session, config}) {
-  if (input.agent_id || input.tool_input?.subagent_type === 'web-fetch') return null
-  const spawns = (session.data.spawns ?? 0) + 1
+function guardSpawn({input, session, config, isAntigravity}) {
+  const {args} = toolInfo(input, isAntigravity)
+  if (input.agent_id || args.subagent_type === 'web-fetch') return null
+  const count = isAntigravity && Array.isArray(args.Subagents) ? Math.max(1, args.Subagents.length) : 1
+  const previous = session.data.spawns ?? 0
+  const spawns = previous + count
   session.save({spawns})
-  if (spawns % config.limits.spawns !== 0) return null
+  if (Math.floor(spawns / config.limits.spawns) === Math.floor(previous / config.limits.spawns)) return null
   return {decision: 'ask', reason: `This is subagent ${spawns} for one request. Each starts from nothing and costs its own context.`}
 }
 
-function guardRepeat({input, session, config}) {
-  const count = session.data.failures?.[callKey(input)]?.count ?? 0
+function guardRepeat({input, session, config, isAntigravity}) {
+  const count = session.data.failures?.[callKey(input, isAntigravity)]?.count ?? 0
   if (count < config.limits.sameFailure * 2) return null
   return {
     decision: 'ask',
@@ -87,9 +111,10 @@ function guardRepeat({input, session, config}) {
 }
 
 function guardCommand(context) {
-  const {input, root, config} = context
-  const commands = simpleCommands(input.tool_input?.command ?? '')
-  const verdicts = commands.map(command => judgeCommand(command, input.cwd ?? root, config.guard))
+  const {input, root, config, isAntigravity} = context
+  const {command, cwd} = toolInfo(input, isAntigravity)
+  const commands = simpleCommands(command)
+  const verdicts = commands.map(item => judgeCommand(item, cwd ?? root, config.guard))
   verdicts.push(guardRepeat(context))
   const target = commands.map(pullRequestTarget).find(Boolean)
   if (target && sameRepository(target, root)) verdicts.push(guardPullRequest(root))
@@ -98,13 +123,13 @@ function guardCommand(context) {
 }
 
 function onPreToolUse(context) {
-  const tool = context.input.tool_name ?? ''
+  const {name} = toolInfo(context.input, context.isAntigravity)
   let verdict = null
-  if (tool === 'Bash') verdict = guardCommand(context)
-  else if (tool === 'Agent' || tool === 'Task') verdict = guardSpawn(context)
-  else if (/create_pull_request$/.test(tool)) verdict = guardPullRequest(context.root)
-  else if (/merge_pull_request$/.test(tool)) verdict = {decision: 'ask', reason: 'This merges a pull request.'}
-  return verdict && permission(verdict)
+  if (name === 'Bash' || name === 'run_command') verdict = guardCommand(context)
+  else if (name === 'Agent' || name === 'Task' || name === 'invoke_subagent') verdict = guardSpawn(context)
+  else if (/create_pull_request$/.test(name)) verdict = guardPullRequest(context.root)
+  else if (/merge_pull_request$/.test(name)) verdict = {decision: 'ask', reason: 'This merges a pull request.'}
+  return verdict && permission(verdict, context.isAntigravity)
 }
 
 function errorKey(input) {
@@ -112,32 +137,46 @@ function errorKey(input) {
   return sha256(text.replace(/0x[0-9a-f]+/gi, '#').replace(/\d+(\.\d+)?/g, '#')).slice(0, 16)
 }
 
-function onPostToolUse({input, session}) {
-  const key = callKey(input)
-  if (!session.data.failures?.[key]) return null
-  session.save({failures: Object.fromEntries(Object.entries(session.data.failures).filter(([name]) => name !== key))})
-  return null
-}
-
-function onPostToolUseFailure({input, session, config}) {
+function recordFailure({input, session, config, isAntigravity}) {
   if (input.is_interrupt) return null
-  const key = callKey(input)
+  const key = callKey(input, isAntigravity)
   const error = errorKey(input)
   const previous = session.data.failures?.[key]
   const count = previous?.error === error ? previous.count + 1 : 1
   const recent = Object.entries(session.data.failures ?? {}).filter(([name]) => name !== key).slice(-40)
   session.save({failures: Object.fromEntries([...recent, [key, {error, count}]])})
+  return count >= config.limits.sameFailure ? count : null
+}
 
-  const limit = config.limits.sameFailure
-  if (count < limit) return null
+function onPostToolUse(context) {
+  const {input, session, isAntigravity} = context
+  if (isAntigravity && input.error) {
+    recordFailure(context)
+    return null
+  }
+  const key = callKey(input, isAntigravity)
+  if (!session.data.failures?.[key]) return null
+  session.save({failures: Object.fromEntries(Object.entries(session.data.failures).filter(([name]) => name !== key))})
+  return null
+}
+
+function onPostToolUseFailure(context) {
+  const count = recordFailure(context)
+  if (!count) return null
+  const limit = context.config.limits.sameFailure
   return reply('PostToolUseFailure', {
     additionalContext: `This call has failed ${count} times with the same error, so the last fixes did not touch the cause. Do not repeat it. Name the assumption the fixes shared, test that assumption with a different observation, or hand back with what you know. After ${limit * 2} failures it needs the user's approval.`,
   })
 }
 
-function onStop({input, root, session, config}) {
-  if (input.stop_hook_active || (input.background_tasks ?? []).length > 0) return null
-  if ((input.last_assistant_message ?? '').trimEnd().endsWith('?')) return null
+function onStop({input, root, session, config, isAntigravity}) {
+  if (isAntigravity) {
+    if (input.continuationActive || input.fullyIdle === false) return null
+    if (input.terminationReason && input.terminationReason !== 'NO_TOOL_CALL') return null
+  } else {
+    if (input.stop_hook_active || (input.background_tasks ?? []).length > 0) return null
+    if ((input.last_assistant_message ?? '').trimEnd().endsWith('?')) return null
+  }
   if (config.checks.fast.length + config.checks.full.length === 0) return null
   const tree = treeHash(root)
   const untouched = [session.data.startTree, git(root, ['rev-parse', `origin/${defaultBranch(root)}^{tree}`])]
@@ -145,8 +184,8 @@ function onStop({input, root, session, config}) {
   if (receipt(root, tree)?.ok) return null
   session.save({nudged: tree})
   return {
-    decision: 'block',
-    reason: `Files changed and no check has passed on this version. If the work is finished, run \`${GATE} fast\` (or \`full\` before a pull request) and report the result. If it is not finished or cannot be checked here, say so plainly and stop.`,
+    decision: isAntigravity ? 'continue' : 'block',
+    reason: `Files changed and no check has passed on this version. If the work is finished, run \`${GATE} fast\` (or \`full\` on the committed tree before a pull request) and report the result. If it is not finished or cannot be checked here, say so plainly and stop.`,
   }
 }
 
@@ -161,10 +200,13 @@ const HANDLERS = {
 
 function main() {
   const input = JSON.parse(fs.readFileSync(0, 'utf8'))
-  const handler = HANDLERS[input.hook_event_name]
+  const isAntigravity = Boolean(input.hookEventName)
+  const event = input.hookEventName ?? input.hook_event_name
+  const handler = HANDLERS[event]
   const root = handler && repoRoot(input.cwd ?? process.cwd())
   if (!root) return
-  const output = handler({input, root, session: new Session(root, input.session_id), config: loadConfig(root)})
+  const sessionId = input.conversationId ?? input.session_id
+  const output = handler({input, root, session: new Session(root, sessionId), config: loadConfig(root), isAntigravity})
   if (output) process.stdout.write(JSON.stringify(output))
 }
 

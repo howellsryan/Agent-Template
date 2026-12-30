@@ -15,16 +15,26 @@ const check = () => repo.installed('kit.mjs', ['check'])
 test('installs roles, skills, links, hooks and the guidance block', () => {
   repo.write('AGENTS.md', '# App guide\n\nOur own rule.\n')
   repo.write('.claude/settings.json', {model: 'sonnet', hooks: {Stop: [{hooks: [{type: 'command', command: 'mine'}]}]}})
+  repo.write('.agents/hooks.json', {'my-hook': {Stop: [{type: 'command', command: 'mine'}]}})
   repo.install()
   assert.equal(check().status, 0, check().output)
   assert.match(repo.read('AGENTS.md'), /^# App guide\n\n<!-- agent-kit:start[\s\S]+agent-kit:end -->\n\nOur own rule\.\n$/)
   assert.match(repo.read('.claude/agents/scout.md'), /^---\nname: scout\n/)
   assert.match(repo.read('.agents/agents/scout.md'), /model: flash_lite/)
+  assert.match(repo.read('.agents/agents/build.md'), /model: flash/)
+  assert.match(repo.read('.agents/agents/verify.md'), /model: flash/)
+  assert.match(repo.read('.claude/agents/build.md'), /model: sonnet/)
+  assert.match(repo.read('.claude/agents/verify.md'), /model: sonnet/)
+  assert.ok(!repo.exists('.agents/agents/reviewer.md'))
+  assert.ok(!repo.exists('.claude/agents/reviewer.md'))
   assert.match(repo.read('.claude/skills/plan-gate/SKILL.md'), /name: plan-gate/)
   const settings = JSON.parse(repo.read('.claude/settings.json'))
   assert.equal(settings.model, 'sonnet')
   assert.equal(settings.worktree.baseRef, 'head')
   assert.deepEqual(settings.hooks.Stop.map(entry => entry.hooks[0].command.includes('hook.mjs')), [false, true])
+  const agyHooks = JSON.parse(repo.read('.agents/hooks.json'))
+  assert.ok(agyHooks['my-hook'])
+  assert.equal(agyHooks['agent-kit'].PreToolUse[0].hooks[0].command, 'node ./kit/hook.mjs')
 })
 
 test('installing twice changes nothing', () => {
@@ -41,7 +51,7 @@ test('marks installed copies as generated and leaves the rest visible in review'
   for (const name of ['.agents/kit/gate.mjs', '.agents/kit/lib/diff.mjs', '.agents/agents/scout.md', '.claude/agents/scout.md', '.agents/skills/plan-gate/SKILL.md', '.agents/skills/chief-of-staff/references/briefing.md', '.claude/skills/plan-gate']) {
     assert.ok(isGenerated(name), `${name} is collapsed`)
   }
-  for (const name of ['AGENTS.md', '.claude/settings.json', '.agents/project.md', '.agents/kit.json', '.agents/kit.lock.json', '.agents/rules/api.md', '.agents/agents/ours.md', '.agents/skills/ours/SKILL.md', '.claude/skills/ours/SKILL.md']) {
+  for (const name of ['AGENTS.md', '.claude/settings.json', '.agents/hooks.json', '.agents/project.md', '.agents/kit.json', '.agents/kit.lock.json', '.agents/rules/api.md', '.agents/agents/ours.md', '.agents/skills/ours/SKILL.md', '.claude/skills/ours/SKILL.md']) {
     assert.ok(!isGenerated(name), `${name} stays visible`)
   }
   assert.match(repo.read('.gitattributes'), /^\*\.png binary\n\n# agent-kit:start/)
@@ -72,11 +82,12 @@ test('notices local edits, missing files, a changed block and leftovers', () => 
   repo.install()
   repo.write('.claude/agents/scout.md', 'mine')
   repo.remove('.agents/skills/no-comments/SKILL.md')
-  repo.write('AGENTS.md', repo.read('AGENTS.md').replace('chief of staff', 'boss'))
+  repo.write('AGENTS.md', repo.read('AGENTS.md').replace('root orchestrator', 'boss'))
   repo.write('.agents/rules/agentic-workflow.md', 'old')
+  repo.write('.agents/hooks.json', {})
   const {output, status} = check()
   assert.equal(status, 1)
-  for (const expected of ['scout.md was edited', 'no-comments/SKILL.md is missing', 'block in AGENTS.md was edited', 'belongs to an older workflow']) {
+  for (const expected of ['scout.md was edited', 'no-comments/SKILL.md is missing', 'block in AGENTS.md was edited', 'belongs to an older workflow', '.agents/hooks.json is missing the kit hooks']) {
     assert.ok(output.includes(expected), `${expected} in ${output}`)
   }
 })
@@ -97,11 +108,11 @@ test('notices when .gitignore would keep the kit out of the repository', () => {
 
 test('keeps local edits unless told to replace them', () => {
   repo.install()
-  repo.write('.agents/agents/builder.md', 'mine')
+  repo.write('.agents/agents/build.md', 'mine')
   const refused = repo.kit('sync', '--to', repo.dir)
   assert.equal(refused.status, 1)
-  assert.match(refused.output, /agents\/builder\.md/)
-  assert.equal(repo.read('.agents/agents/builder.md'), 'mine')
+  assert.match(refused.output, /agents\/build\.md/)
+  assert.equal(repo.read('.agents/agents/build.md'), 'mine')
   assert.equal(repo.kit('sync', '--to', repo.dir, '--force').status, 0)
   assert.equal(check().status, 0)
 })
