@@ -15,7 +15,7 @@ const HOOK_EVENTS = {
   SessionStart: null,
   UserPromptSubmit: null,
   PreToolUse: 'Bash|Agent|Task|mcp__.*(create|merge)_pull_request',
-  PostToolUse: 'Bash',
+  PostToolUse: 'Bash|mcp__.*create_pull_request',
   PostToolUseFailure: 'Bash',
   Stop: null,
 }

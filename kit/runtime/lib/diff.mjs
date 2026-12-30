@@ -5,17 +5,21 @@ const TEST_PATH = /(^|\/)(tests?|specs?|__tests__|e2e)\/|[._-](test|spec)\.\w+$|
 const PROSE_PATH = /\.(md|mdx|markdown|txt|rst|adoc)$/i
 const CODE_PATH = /\.(m?[jt]sx?|cjs|cts|mts|svelte|vue|py|rb|go|rs|java|kt|swift|gd|sql|css|scss|sh)$/i
 
+const SECRET_RULE = {
+  rule: 'secret',
+  pattern: /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36}|\bgithub_pat_\w{40}|\bsk-ant-[\w-]{20}|\b[sr]k_live_\w{16}|\bxox[abprs]-[\w-]{12}|\bAIza[\w-]{35}/,
+  help: 'Remove the credential from the change and rotate it if it was ever pushed.',
+}
+
+export const holdsCredential = text => SECRET_RULE.pattern.test(text)
+
 const LINE_RULES = [
   {
     rule: 'conflict-marker',
     pattern: /^(<{7}|>{7}) \S/,
     help: 'Resolve the merge conflict.',
   },
-  {
-    rule: 'secret',
-    pattern: /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36}|\bgithub_pat_\w{40}|\bsk-ant-[\w-]{20}|\b[sr]k_live_\w{16}|\bxox[abprs]-[\w-]{12}|\bAIza[\w-]{35}/,
-    help: 'Remove the credential from the change and rotate it if it was ever pushed.',
-  },
+  SECRET_RULE,
   {
     rule: 'suppression',
     code: true,

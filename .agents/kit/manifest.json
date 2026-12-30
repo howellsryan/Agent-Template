@@ -1,8 +1,8 @@
 {
   "name": "agent-kit",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "source": "https://github.com/howellsryan/Agent-Template.git",
-  "digest": "1933a94c0d60962c12d2948a4378143103c6b3269ec3b4be519e0bdf7246bb80",
+  "digest": "4f03696da1f67deb480d3d92162854f7b408575aac2ad78e18000728e3652125",
   "packs": {
     "core": "AC-driven root orchestrator with scout, build and verify roles, plus planning, debugging, proof, comments, guidance and prose skills",
     "design": "Visual direction and interface review, from Anthropic and Vercel under their own licences"

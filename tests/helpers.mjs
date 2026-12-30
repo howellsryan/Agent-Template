@@ -17,8 +17,8 @@ const ENV = {
   GIT_COMMITTER_EMAIL: 'test@example.com',
 }
 
-export function run(command, args, cwd, input) {
-  const result = spawnSync(command, args, {cwd, encoding: 'utf8', input: input ?? '', env: ENV})
+export function run(command, args, cwd, input, env) {
+  const result = spawnSync(command, args, {cwd, encoding: 'utf8', input: input ?? '', env: {...ENV, ...env}})
   return {status: result.status, output: `${result.stdout}${result.stderr}`, stdout: result.stdout}
 }
 
@@ -30,6 +30,7 @@ export function gitIn(cwd, ...args) {
 
 export class Repo {
   constructor() {
+    this.env = {}
     this.home = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-kit-test-'))
     this.dir = path.join(this.home, 'work')
     const remote = path.join(this.home, 'acme', 'app.git')
@@ -92,7 +93,7 @@ export class Repo {
   }
 
   installed(script, args, input) {
-    return run('node', [path.join('.agents', 'kit', script), ...args], this.dir, input)
+    return run('node', [path.join('.agents', 'kit', script), ...args], this.dir, input, this.env)
   }
 
   gate(...args) {
@@ -108,6 +109,12 @@ export class Repo {
   bash(command, fields = {}) {
     const {json} = this.hook('PreToolUse', {tool_name: 'Bash', tool_input: {command}, ...fields})
     return json?.hookSpecificOutput?.permissionDecision ?? 'none'
+  }
+
+  events() {
+    const file = path.join(this.dir, '.git', 'agent-kit', 'events.jsonl')
+    if (!fs.existsSync(file)) return []
+    return fs.readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line))
   }
 
   dispose() {

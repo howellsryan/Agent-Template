@@ -39,7 +39,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|mcp__.*create_pull_request",
         "hooks": [
           {
             "type": "command",

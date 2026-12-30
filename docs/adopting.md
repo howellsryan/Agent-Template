@@ -77,7 +77,22 @@ Rules: `suppression`, `skipped-test`, `deleted-test`, `conflict-marker`, `secret
 | Hand back to the user | Report it. After the user decides, `gate.mjs reset --reason "…"` |
 | A check cannot run here | `gate.mjs waive --reason "…"`, and say so in the pull request |
 
-Results live in `.git/agent-kit/` and are never committed.
+Results live in `.git/agent-kit/` and are never committed. A summary of each session is posted to GitHub, as below.
+
+## Session records
+
+After opening a pull request, or at a Hard Stop without one, the agent runs:
+
+```bash
+node .agents/kit/record.mjs post --pr <number> --verify-failures 0 --scope-requests 0 --corrections 0
+node .agents/kit/record.mjs show   # print what has been measured; posts nothing
+```
+
+A record holds full gate runs and failing check names, reasons given for waivers, resets and new approaches, subagents by role, repeated failures, the three counts the agent reports and, when something went wrong, a lesson: what happened, its cause and the check that would have caught it. It holds no command or error text, apart from check names, which are the command itself for a check without a `name`.
+
+The record is a comment on the pull request, or for a Hard Stop an issue labelled `agent-record`, so it is as public as the repository. Every record starts with `<!-- agent-record {…} -->`, so a script can list them with `gh api repos/<owner>/<repo>/issues/comments` and read the JSON. Posting needs the `gh` CLI; without it the record is saved to `.git/agent-kit/record.md` for the agent to post another way.
+
+Subagents and repeated failures are counted by hooks. Where hooks do not run, the record says they were not measured.
 
 ## Packs
 

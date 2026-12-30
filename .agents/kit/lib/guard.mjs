@@ -1,5 +1,5 @@
 import path from 'node:path'
-import {branchName, defaultBranch, git} from './repo.mjs'
+import {branchName, defaultBranch, git, originSlug} from './repo.mjs'
 
 const GIT_VALUED = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace'])
 const GH_WRITE = /^(-[fF].*|--field.*|--raw-field.*|--input.*)$/
@@ -130,7 +130,5 @@ export function pullRequestTarget([name, ...args]) {
 
 export function sameRepository(target, cwd) {
   if (target === 'current') return true
-  const origin = git(cwd, ['remote', 'get-url', 'origin'])
-  const slug = origin?.replace(/\.git$/, '').split(/[/:]/).slice(-2).join('/')
-  return slug?.toLowerCase() === target.toLowerCase()
+  return originSlug(cwd)?.toLowerCase() === target.toLowerCase()
 }

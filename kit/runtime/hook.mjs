@@ -3,11 +3,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import {judgeCommand, pullRequestTarget, sameRepository} from './lib/guard.mjs'
-import {defaultBranch, git, loadConfig, readJson, receipt, repoRoot, sha256, stateDir, treeHash, writeJson} from './lib/repo.mjs'
+import {
+  branchName, defaultBranch, git, loadConfig, logEvent, readJson, receipt, repoRoot, sha256, stateDir, treeHash, writeJson,
+} from './lib/repo.mjs'
 import {simpleCommands} from './lib/shell.mjs'
 
 const GATE = 'node .agents/kit/gate.mjs'
 const SESSION_DAYS = 14
+const RECORD_REMINDER = 'Pull request opened. Record how this session went: `node .agents/kit/record.mjs post --pr <number> --verify-failures <n> --scope-requests <n> --corrections <n>`. Verify failures are failed `verify` subagent rounds, not gate runs. It asks for a lesson only when something went wrong.'
 
 function reply(event, fields) {
   return {hookSpecificOutput: {hookEventName: event, ...fields}}
@@ -21,6 +24,7 @@ function permission(verdict, isAntigravity) {
 class Session {
   constructor(root, id) {
     this.root = root
+    this.id = String(id)
     this.file = path.join(stateDir(root), 'sessions', `${String(id).replace(/[^\w-]/g, '')}.json`)
     this.data = readJson(this.file, {})
   }
@@ -60,6 +64,29 @@ function toolInfo(input, isAntigravity) {
   }
 }
 
+function roleName(value) {
+  return String(value).replace(/[^\w:-]/g, '').slice(0, 40) || 'unknown'
+}
+
+function spawnedRoles(args, isAntigravity) {
+  if (!isAntigravity) return [roleName(args.subagent_type ?? 'general-purpose')]
+  const batch = Array.isArray(args.Subagents) && args.Subagents.length > 0 ? args.Subagents : [{}]
+  return batch.map(item => roleName(item?.TypeName ?? 'unknown'))
+}
+
+function noteWork({input, root, session}) {
+  if (input.agent_id) return
+  try {
+    const branch = branchName(root)
+    const worked = session.data.worked ?? []
+    if (worked.includes(branch)) return
+    session.save({worked: [...worked, branch]})
+    logEvent(root, {type: 'work', session: session.id})
+  } catch (error) {
+    process.stderr.write(`agent kit could not note this session: ${error.message}\n`)
+  }
+}
+
 function onSessionStart({input, root, session, isAntigravity}) {
   removeOldSessions(root)
   if (!session.data.startTree) session.save({startTree: treeHash(root)})
@@ -90,13 +117,14 @@ function guardPullRequest(root) {
   }
 }
 
-function guardSpawn({input, session, config, isAntigravity}) {
+function guardSpawn({input, root, session, config, isAntigravity}) {
   const {args} = toolInfo(input, isAntigravity)
   if (input.agent_id || args.subagent_type === 'web-fetch') return null
   const count = isAntigravity && Array.isArray(args.Subagents) ? Math.max(1, args.Subagents.length) : 1
   const previous = session.data.spawns ?? 0
   const spawns = previous + count
   session.save({spawns})
+  logEvent(root, {type: 'spawn', session: session.id, roles: spawnedRoles(args, isAntigravity)})
   if (Math.floor(spawns / config.limits.spawns) === Math.floor(previous / config.limits.spawns)) return null
   return {decision: 'ask', reason: `This is subagent ${spawns} for one request. Each starts from nothing and costs its own context.`}
 }
@@ -125,8 +153,10 @@ function guardCommand(context) {
 function onPreToolUse(context) {
   const {name} = toolInfo(context.input, context.isAntigravity)
   let verdict = null
-  if (name === 'Bash' || name === 'run_command') verdict = guardCommand(context)
-  else if (name === 'Agent' || name === 'Task' || name === 'invoke_subagent') verdict = guardSpawn(context)
+  if (name === 'Bash' || name === 'run_command') {
+    verdict = guardCommand(context)
+    noteWork(context)
+  } else if (name === 'Agent' || name === 'Task' || name === 'invoke_subagent') verdict = guardSpawn(context)
   else if (/create_pull_request$/.test(name)) verdict = guardPullRequest(context.root)
   else if (/merge_pull_request$/.test(name)) verdict = {decision: 'ask', reason: 'This merges a pull request.'}
   return verdict && permission(verdict, context.isAntigravity)
@@ -137,7 +167,7 @@ function errorKey(input) {
   return sha256(text.replace(/0x[0-9a-f]+/gi, '#').replace(/\d+(\.\d+)?/g, '#')).slice(0, 16)
 }
 
-function recordFailure({input, session, config, isAntigravity}) {
+function recordFailure({input, root, session, config, isAntigravity}) {
   if (input.is_interrupt) return null
   const key = callKey(input, isAntigravity)
   const error = errorKey(input)
@@ -145,7 +175,16 @@ function recordFailure({input, session, config, isAntigravity}) {
   const count = previous?.error === error ? previous.count + 1 : 1
   const recent = Object.entries(session.data.failures ?? {}).filter(([name]) => name !== key).slice(-40)
   session.save({failures: Object.fromEntries([...recent, [key, {error, count}]])})
+  if (!input.agent_id && count === config.limits.sameFailure) logEvent(root, {type: 'repeat', session: session.id})
   return count >= config.limits.sameFailure ? count : null
+}
+
+function openedPullRequest({input, root, isAntigravity}) {
+  if (input.agent_id) return false
+  const {name, args, command} = toolInfo(input, isAntigravity)
+  if (/create_pull_request$/.test(name)) return !args.owner || !args.repo || sameRepository(`${args.owner}/${args.repo}`, root)
+  const target = name === 'Bash' && simpleCommands(command).map(pullRequestTarget).find(Boolean)
+  return Boolean(target) && sameRepository(target, root)
 }
 
 function onPostToolUse(context) {
@@ -155,9 +194,11 @@ function onPostToolUse(context) {
     return null
   }
   const key = callKey(input, isAntigravity)
-  if (!session.data.failures?.[key]) return null
-  session.save({failures: Object.fromEntries(Object.entries(session.data.failures).filter(([name]) => name !== key))})
-  return null
+  if (session.data.failures?.[key]) {
+    session.save({failures: Object.fromEntries(Object.entries(session.data.failures).filter(([name]) => name !== key))})
+  }
+  if (isAntigravity || !openedPullRequest(context)) return null
+  return reply('PostToolUse', {additionalContext: RECORD_REMINDER})
 }
 
 function onPostToolUseFailure(context) {

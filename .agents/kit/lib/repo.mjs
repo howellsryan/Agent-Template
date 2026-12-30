@@ -76,6 +76,35 @@ export function branchState(root) {
   return path.join(stateDir(root), 'branches', `${name}.json`)
 }
 
+export function originSlug(root) {
+  const origin = git(root, ['remote', 'get-url', 'origin'])
+  return origin?.replace(/\.git$/, '').split(/[/:]/).slice(-2).join('/') || null
+}
+
+const eventsFile = root => path.join(stateDir(root), 'events.jsonl')
+
+export function logEvent(root, event) {
+  try {
+    fs.mkdirSync(stateDir(root), {recursive: true})
+    fs.appendFileSync(eventsFile(root), `${JSON.stringify({at: new Date().toISOString(), branch: branchName(root), ...event})}\n`)
+  } catch (error) {
+    process.stderr.write(`agent kit could not log an event: ${error.message}\n`)
+  }
+}
+
+export function readEvents(root) {
+  const file = eventsFile(root)
+  if (!fs.existsSync(file)) return []
+  return fs.readFileSync(file, 'utf8').split('\n').flatMap(line => {
+    try {
+      const event = JSON.parse(line)
+      return event && typeof event === 'object' ? [event] : []
+    } catch {
+      return []
+    }
+  })
+}
+
 export function treeHash(root) {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-kit-index-'))
   const index = path.join(scratch, 'index')

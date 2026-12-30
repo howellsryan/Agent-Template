@@ -78,7 +78,7 @@ test('the release digest is current', () => {
 
 test('the runtime imports every Node global it uses, so strict linters accept it', () => {
   const globals = ['Buffer', 'process', 'setTimeout', 'clearTimeout', 'setInterval', 'URL', 'TextDecoder', 'structuredClone', 'require', '__dirname']
-  const files = ['gate.mjs', 'hook.mjs', 'kit.mjs', ...fs.readdirSync(path.join(KIT, 'runtime/lib')).map(name => `lib/${name}`)]
+  const files = ['gate.mjs', 'hook.mjs', 'kit.mjs', 'record.mjs', ...fs.readdirSync(path.join(KIT, 'runtime/lib')).map(name => `lib/${name}`)]
   for (const file of files) {
     const lines = text(`runtime/${file}`).split('\n')
     const imports = lines.filter(line => /^import |^\S.* from '/.test(line)).join('\n')

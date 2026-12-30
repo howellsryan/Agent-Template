@@ -43,6 +43,17 @@ Refusals say what to do instead, because the agent reads them at the moment it n
 
 Limits lead to a different approach or a person, not to a quiet failure.
 
+## Learning from sessions
+
+| Choice | Why |
+| --- | --- |
+| Post a record of each session to GitHub | The evidence in `.git/agent-kit/` was lost with the clone, and a passing gate reset the failure count |
+| Scripts and hooks do the counting | Agents rate themselves kindly; they report only what nothing else can see |
+| Ask for a lesson only when something went wrong | A lesson from a clean session is noise |
+| A comment, not a committed file | A commit would change the tree and invalidate the gate's receipt |
+
+A session never edits its own standing guidance from a lesson. A person reads the records and decides which become a test, a lint rule or a change to the kit.
+
 ## Spending less
 
 - **Little in every session.** The block stays under 4.5 KB, and skills load only when they apply with descriptions under 200 characters.

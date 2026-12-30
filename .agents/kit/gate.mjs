@@ -5,9 +5,9 @@ import path from 'node:path'
 import process from 'node:process'
 import {clearTimeout, setTimeout} from 'node:timers'
 import {fileURLToPath} from 'node:url'
-import {changedFiles, inspectChange} from './lib/diff.mjs'
+import {changedFiles, holdsCredential, inspectChange} from './lib/diff.mjs'
 import {
-  branchState, git, globToRegExp, loadConfig, readJson, receipt, repoRoot, saveReceipt, stateDir, treeHash, writeJson,
+  branchState, git, globToRegExp, loadConfig, logEvent, readJson, receipt, repoRoot, saveReceipt, stateDir, treeHash, writeJson,
 } from './lib/repo.mjs'
 
 const USAGE = `Usage:
@@ -109,6 +109,7 @@ function openRound(root, config, args) {
   }
   const next = {...state, failures: 0, approaches: [...state.approaches, approach]}
   writeJson(file, next)
+  logEvent(root, {type: 'approach', reason: approach})
   return {file, state: next}
 }
 
@@ -184,6 +185,7 @@ async function runLevel(root, level, args) {
     say(`NOTE  the checks changed files: ${changedFiles(root, tree, after).slice(0, 10).join(', ')}. Commit or restore them.`)
   }
   remember(round, level, ok)
+  if (level === 'full') logEvent(root, {type: 'gate', ok, failed})
   say(ok ? `${level} gate passed in ${seconds(record.ms)}.` : `${level} gate failed: ${failed.join(', ')}.`)
   return ok ? 0 : 1
 }
@@ -194,6 +196,7 @@ function waive(root, args) {
   const tree = treeHash(root)
   const previous = receipt(root, tree)
   saveReceipt(root, tree, {level: 'waived', ok: true, failed: previous?.failed ?? [], reason, at: new Date().toISOString()})
+  logEvent(root, {type: 'waive', reason})
   say('Waiver recorded for this exact version. Say in the pull request and in your final message what was not checked.')
   return 0
 }
@@ -202,6 +205,7 @@ function reset(root, args) {
   const reason = option(args, '--reason')
   if (!reason) return usage()
   writeJson(branchState(root), {failures: 0, approaches: [], reset: reason})
+  logEvent(root, {type: 'reset', reason})
   say('Attempt counters cleared for this branch.')
   return 0
 }
@@ -224,6 +228,10 @@ async function main() {
   const root = repoRoot(process.cwd())
   if (!root || git(root, ['rev-parse', '--git-dir']) === null) {
     say('gate.mjs needs a git repository.')
+    return 2
+  }
+  if (holdsCredential(args.join('\n'))) {
+    say('That text holds what looks like a credential, and reasons are published with the session record. Say it without the value.')
     return 2
   }
   if (command === 'fast' || command === 'full') return runLevel(root, command, args)

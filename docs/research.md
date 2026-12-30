@@ -55,4 +55,4 @@ Read in December 2026. These are the findings that shaped the kit, with what eac
 
 ## Checked by running it
 
-Hook payloads and outcomes were tested against Claude Code 2.1 with real sessions, not only from the documentation. Two results changed the code: the free-text description of a command varies between identical calls, so failures are counted by command; and asking the session to stop from a failure hook had no effect, so the limit is enforced before the next call instead.
+Hook payloads and outcomes were tested against Claude Code 2.1 with real sessions, not only from the documentation. Three results changed the code: the free-text description of a command varies between identical calls, so failures are counted by command; and asking the session to stop from a failure hook had no effect, so the limit is enforced before the next call instead. The reminder to post a session record did reach the agent, which then counted a failed gate as a failed verify round, so the reminder and the usage text now say what counts.

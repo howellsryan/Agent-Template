@@ -32,6 +32,7 @@ Then fill in `.agents/project.md` and the checks in `.agents/kit.json`, and comm
 | Three roles | `scout`, `build`, `verify`, each with explicit host model tiers and turn limits |
 | Gate | One command for the repository's checks. Prints only what matters, never reruns a version that already passed, and stops after repeated failures |
 | Hooks | Both Claude Code (`.claude/settings.json`) and Antigravity (`.agents/hooks.json`): ask before merges, deploys and pushes to the default branch; refuse lost work, skipped checks and unverified PRs; break repeated failures |
+| Session record | Posts what was measured to the pull request, or to an issue at a Hard Stop, and asks for a lesson only when something went wrong |
 | Lock file | Shows when an installed copy has drifted, without a network connection |
 
 Claude Code and Antigravity both run the full kit (guidance, skills, roles, gate and hooks). Codex and other tools that read `AGENTS.md` and `.agents/` get the guidance, skills and gate.

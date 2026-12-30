@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import {after, before, describe, test} from 'node:test'
 import {gitIn, Repo} from './helpers.mjs'
 
@@ -214,3 +216,77 @@ describe('antigravity hooks', () => {
   })
 })
 
+
+describe('session events', () => {
+  let repo
+  before(() => {
+    repo = new Repo().install({limits: {sameFailure: 2}})
+  })
+  after(() => repo.dispose())
+
+  const seen = session => repo.events().filter(event => event.session === session)
+  const spawn = (session_id, tool_input, fields = {}) => repo.hook('PreToolUse', {session_id, tool_name: 'Agent', tool_input, ...fields})
+
+  test('logs work once for each session and branch', () => {
+    repo.bash('ls', {session_id: 'work'})
+    repo.bash('pwd', {session_id: 'work'})
+    repo.bash('ls', {session_id: 'sub', agent_id: 'a1'})
+    gitIn(repo.dir, 'checkout', '--quiet', '-b', 'other')
+    repo.bash('ls', {session_id: 'work'})
+    gitIn(repo.dir, 'checkout', '--quiet', 'topic')
+    repo.bash('ls', {session_id: 'work'})
+    assert.deepEqual(seen('work').map(({type, branch}) => [type, branch]), [['work', 'topic'], ['work', 'other']])
+    assert.ok(!Number.isNaN(Date.parse(seen('work')[0].at)))
+    assert.deepEqual(seen('sub'), [])
+  })
+
+  test('logs counted subagents by plain role name', () => {
+    spawn('spawn', {subagent_type: 'build'})
+    spawn('spawn', {})
+    spawn('spawn', {subagent_type: 'web-fetch'})
+    spawn('spawn', {subagent_type: `kit:scout <b>${'x'.repeat(60)}`})
+    spawn('spawn', {subagent_type: 'verify'}, {agent_id: 'a1'})
+    assert.deepEqual(seen('spawn').flatMap(event => event.roles), ['build', 'general-purpose', `kit:scoutb${'x'.repeat(30)}`])
+    repo.hook('PreToolUse', {hookEventName: 'PreToolUse', conversationId: 'agy', toolCall: {name: 'invoke_subagent', args: {Subagents: [{TypeName: 'build'}, {}]}}})
+    assert.deepEqual(seen('agy').map(event => event.roles), [['build', 'unknown']])
+  })
+
+  test('logs a repeated failure once a streak, without any command or error text', () => {
+    const call = {session_id: 'fail', tool_name: 'Bash', tool_input: {command: 'run-the-secret-thing'}, error: 'private stack trace'}
+    for (let i = 0; i < 5; i += 1) repo.hook('PostToolUseFailure', call)
+    for (let i = 0; i < 3; i += 1) repo.hook('PostToolUseFailure', {...call, session_id: 'subfail', agent_id: 'a1'})
+    assert.deepEqual(seen('fail').map(event => Object.keys(event).sort()), [['at', 'branch', 'session', 'type']])
+    assert.equal(seen('fail')[0].type, 'repeat')
+    assert.deepEqual(seen('subfail'), [])
+    repo.bash('run-the-secret-thing', {session_id: 'fail'})
+    assert.doesNotMatch(JSON.stringify(repo.events()), /secret-thing|stack trace/)
+  })
+
+  test('reminds to record the session after a pull request is opened here', () => {
+    const after = (tool_name, tool_input, fields = {}) => repo.hook('PostToolUse', {session_id: 'pr', tool_name, tool_input, ...fields}).json
+    const reminder = /record\.mjs post --pr <number>/
+    for (const command of ['gh pr create --title x', 'gh api repos/acme/app/pulls -f title=x']) {
+      assert.match(after('Bash', {command}).hookSpecificOutput.additionalContext, reminder)
+    }
+    assert.match(after('mcp__github__create_pull_request', {owner: 'Acme', repo: 'app'}).hookSpecificOutput.additionalContext, reminder)
+    assert.equal(after('Bash', {command: 'gh pr view 3'}), null)
+    assert.equal(after('Bash', {command: 'gh api repos/other/place/pulls -f title=x'}), null)
+    assert.equal(after('mcp__github__create_pull_request', {owner: 'other', repo: 'place'}), null)
+    assert.equal(after('Bash', {command: 'gh pr create'}, {agent_id: 'a1'}), null)
+    const agy = {hookEventName: 'PostToolUse', conversationId: 'agy', toolCall: {name: 'run_command', args: {CommandLine: 'gh pr create', Cwd: repo.dir}}}
+    assert.equal(repo.hook('PostToolUse', agy).json, null)
+    const settings = JSON.parse(repo.read('.claude/settings.json'))
+    const matcher = new RegExp(`^(?:${settings.hooks.PostToolUse[0].matcher})$`)
+    assert.ok(matcher.test('Bash') && matcher.test('mcp__github__create_pull_request'))
+  })
+
+  test('still refuses when events cannot be written', () => {
+    const state = path.join(repo.dir, '.git', 'agent-kit')
+    fs.rmSync(state, {recursive: true, force: true})
+    fs.mkdirSync(path.join(state, 'events.jsonl'), {recursive: true})
+    assert.equal(repo.bash('git push --force origin topic'), 'deny')
+    fs.rmSync(path.join(state, 'sessions'), {recursive: true, force: true})
+    fs.writeFileSync(path.join(state, 'sessions'), '')
+    assert.equal(repo.bash('git push --force origin topic', {session_id: 'blocked'}), 'deny')
+  })
+})

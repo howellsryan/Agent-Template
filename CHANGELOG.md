@@ -2,6 +2,15 @@
 
 Versions of the agent kit in `kit/`.
 
+## 3.1.0
+
+Session records. After updating, agents in consuming repositories start posting a comment on each pull request they open, and an issue labelled `agent-record` at a Hard Stop.
+
+- New `record.mjs` posts what the gate and hooks measured, and requires a lesson only when something went wrong.
+- The gate and hooks log events to `.git/agent-kit/events.jsonl`.
+- Claude Code is reminded to post a record after it opens a pull request.
+- Guardrail 5 in the block asks for the record.
+
 ## 3.0.0
 
 AC-driven root orchestrator workflow and full Antigravity hooks parity.
